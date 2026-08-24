@@ -1,0 +1,28 @@
+flowchart TD
+    LEG["📖 读法：这是图1第五幕㉒-㉗的放大版<br/>一次工具调用要闯的全部关卡<br/>菱形=判断分岔　黄色框=waterfall瀑布链(插件可插入的口子)<br/>⭐设计哲学：任何失败都不抛异常,都变成模型读得懂的结构化结果"]
+    LEG -.-> TC
+
+    TC["🤖 模型发出 tool/call<br/>(工具名 + 原始arguments JSON)<br/>= 图1的㉑之前,模型在回复里点名"]
+    TC --> S["✏️ 写账本 tool/call<br/>先记账再干活(图1的㉑)"]
+    S --> P1["🚧 关卡1：tools/pre-execute waterfall<br/>前置裁决链,权限/审批策略都插这里<br/>每个监听者必须调next()放行,否则短路"]
+    P1 --> DEC{"⚖️ 裁决结果?<br/>三选一"}
+    DEC -->|"allow 放行"| G["🛡 关卡2：guard 单调守卫<br/>只能拒不能放：任一guard返回reason即拒绝<br/>多个guard叠加只会更严格"]
+    DEC -->|"ask 拿不准"| ASK["🙋 ctx.approval.request()<br/>弹窗问真人：批不批?<br/>工具调用挂起,等人点按钮"]
+    ASK -->|"allowed-once 批了这一次"| G
+    ASK -->|"rejected/cancelled 拒了"| DENY
+    DEC -->|"deny 直接拒"| DENY["❌ materialize 结构化错误结果<br/>不抛异常!生成一条模型可读的错误<br/>(带message+code,如权限不足)"]
+    G -->|"通过"| P2["🚧 关卡3：tools/execute waterfall<br/>执行期包装链：套timeout定时器/自动retry<br/>timeout实现=临时替换exec.signal(协作式超时)"]
+    P2 --> BODY["🔧 关卡4：工具本体 execute(args, exec)<br/>真正干活：读文件/跑命令…<br/>边干边观察exec.signal(用户喊停能感知)"]
+    BODY -->|"返回value"| P3["🚧 关卡5：tools/post-execute waterfall<br/>结果后处理链：原样接受/替换内容(如截断超长)<br/>/附加上下文/整个拦截block"]
+    P3 --> OUT["📏 output.schema 校验<br/>结果必须符合工具声明的输出格式<br/>(canonical值=规范值)"]
+    OUT --> R["✏️ 写账本 tool/result<br/>(图1的㉘)成功失败都入账"]
+    DENY --> R
+    R --> N["📢 tools/result 事件广播<br/>冻结的结果通知UI画卡片/遥测记录"]
+    N --> NEXT["🔁 结果进入模型历史<br/>下一step喂给模型继续思考,或收尾<br/>(回到图1的㉙)"]
+
+    style LEG fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
+    style P1 fill:#fff3cd,stroke:#d4a017
+    style P2 fill:#fff3cd,stroke:#d4a017
+    style P3 fill:#fff3cd,stroke:#d4a017
+    style DENY fill:#f8d7da,stroke:#dc3545
+    style BODY fill:#d4edda,stroke:#28a745

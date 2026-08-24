@@ -1,0 +1,23 @@
+flowchart LR
+    LEG["📖 读法：从左往右=数据流向<br/>本图回答：账本写了一条事件之后,谁在读它<br/>⭐一本账,四家(其实五家)各自派生,互不干扰<br/>= 图1里那些append()的下游全景"]
+    LEG -.-> APP
+
+    APP["✏️ Session.append(event)<br/>唯一写入口(图1所有✏️都走这)<br/>冻结事件 → 入log → 派发session/event<br/>同步入账+发通知后就不管了(fire-and-forget)"]
+    APP --> FAN["📢 session/event 广播<br/>一声广播,五个订阅者各干各的<br/>⭐互不阻塞：慢的拖不垮快的"]
+
+    FAN --> DERIVE["🧮 读者1：deriveMessages()<br/>surface折叠→算出LLM历史<br/>(图1的⑩就是它)"]
+    FAN --> PERS["💾 读者2：Persistence 落盘员<br/>write-behind攒批：200ms一个窗口<br/>+flush屏障(关键时刻立即刷,图1的㉛)<br/>→写成JSONL/SQLite"]
+    FAN --> PROJ["📊 读者3：Projection 投影单元<br/>eager折叠：边收事件边算<br/>统计数据/会话标题/权限状态"]
+    FAN --> TELE["📡 读者4：Telemetry 遥测<br/>采样→深拷贝→脱敏(抹掉隐私)<br/>→OTLP协议上报"]
+    FAN --> UI["🖼 读者5：前端渲染<br/>事件窗口→UI组件<br/>(你看到的打字机效果就是它)"]
+
+    DERIVE --> REQ["🤖 模型请求<br/>只读账本,算出历史发给模型"]
+    PERS --> RESTORE["🚑 崩溃恢复 load()<br/>找最后turn/end判断撕裂点<br/>截断残尾+合成闭包补齐中断回合<br/>⭐这就是记账铁律换来的回报"]
+    PROJ --> CACHE["🗃 投影缓存<br/>storage-domain落盘,下次秒开"]
+    TELE --> EXPORT["📤 OTLP/HTTP logs<br/>发到监控平台"]
+    UI --> VIEW["👀 会话树/轨迹/工具卡片<br/>用户看到的一切"]
+
+    style LEG fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
+    style APP fill:#d4edda,stroke:#28a745
+    style DERIVE fill:#cce5ff,stroke:#0d6efd
+    style PERS fill:#cce5ff,stroke:#0d6efd
