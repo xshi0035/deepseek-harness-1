@@ -1,17 +1,17 @@
 %%{init: {"flowchart": {"nodeSpacing": 55, "rankSpacing": 65}}}%%
 flowchart TB
-    LEG["📖 读法：这张讲'插座'设计,以文件系统为例<br/>Definition=插座标准(只定接口)　Provider=插头(真实现)　Consumer=用电器(只认插座)<br/>⭐换实现=换行为：换Provider时所有用电器零改动<br/>实线=依赖关系　虚线=互斥替换/纯事件参与"]
+    LEG["📖 读法：'插座'设计<br/>以文件系统为例<br/>Definition=插座标准(只定接口)<br/>Provider=插头(真实现)<br/>Consumer=用电器(只认插座)<br/>⭐换实现=换行为：<br/>换Provider时用电器零改动<br/>实线=依赖　虚线=替换/事件"]
     LEG -.-> DEF
 
-    DEF["🔲 Service Definition 插座标准<br/>fs/fs：抽象FileSystem接口<br/>12个原语(read/write/…)+fs/*事件词表<br/>注册为ctx.fs,谁都能注入使用<br/>⚠️它自己不干活,只定'长什么样'<br/>⭐互斥规则:一个context只能插一个插头,装第二个报重复服务"]
+    DEF["🔲 Service Definition<br/>插座标准 fs/fs<br/>抽象FileSystem接口<br/>12个原语(read/write/…)<br/>+fs/*事件词表<br/>注册为ctx.fs谁都能用<br/>⚠️自己不干活,只定标准<br/>⭐互斥：一个context<br/>只能插一个插头<br/>装第二个报重复服务"]
 
     DEF --> P1["🔌 插头A：fs-local<br/>本地磁盘实现<br/>realpath解析+原子写"]
     DEF --> P2["🔌 插头B：fs-sandbox<br/>继承local+策略围栏<br/>(只许碰指定目录)"]
     DEF --> P3["🔌 插头C：e2b/fs-e2b<br/>云端沙箱Filesystem API<br/>文件根本不在你电脑上"]
 
-    DEF --> CON1["💡 用电器1：tool-fs<br/>read/write/edit/read_image四个工具<br/>只认ctx.fs接口,不知道背后是谁"]
-    DEF --> CON2["💡 用电器2：str_replace_editor<br/>字符串替换编辑器工具<br/>同样只认接口"]
-    DEF --> POL["👮 纯事件策略：fs-observation-policy<br/>⭐特殊角色：不注入服务,不当插头也不当用电器<br/>只监听fs/write-intent等事件<br/>实现'先读后写'规则(没读过的文件不许写)<br/>卸载它只丢策略,工具照常用裸Provider"]
+    DEF --> CON1["💡 用电器1：tool-fs<br/>read/write/edit/<br/>read_image 四个工具<br/>只认ctx.fs接口<br/>不知道背后是谁"]
+    DEF --> CON2["💡 用电器2<br/>str_replace_editor<br/>字符串替换编辑器工具<br/>同样只认接口"]
+    DEF --> POL["👮 纯事件策略<br/>fs-observation-policy<br/>⭐不当插头也不当用电器<br/>只监听fs/write-intent等事件<br/>实现'先读后写'规则<br/>(没读过的文件不许写)<br/>卸载它只丢策略<br/>工具照常用裸Provider"]
 
     P1 -.互斥替换.-> DEF
     P2 -.互斥替换.-> DEF

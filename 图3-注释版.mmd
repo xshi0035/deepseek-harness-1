@@ -1,31 +1,31 @@
 %%{init: {"flowchart": {"nodeSpacing": 55, "rankSpacing": 65}}}%%
 flowchart TD
-    LEG["📖 读法：从上往下=启动的时间顺序<br/>本图回答：敲一行命令,怎么变出一个运行中的Web UI<br/>核心思想：配置不是一个文件,是五层'补丁'叠出来的"]
+    LEG["📖 读法：从上往下=启动时间顺序<br/>本图回答：敲一行命令,<br/>怎么变出运行中的Web UI<br/>核心思想：配置不是一个文件,<br/>是五层'补丁'叠出来的"]
     LEG -.-> CLI
 
-    CLI["🖥 dsh --profile web --port 8080<br/>你敲的命令：用web配置档,开8080端口"]
-    CLI --> ARGS["✂️ apps/cli/src/args.ts<br/>commander库把参数切成两堆：<br/>launcher flag(给启动器的,如--profile)<br/>app 参数(给应用的,如--port)"]
-    ARGS --> PB["🚀 profile-boot.ts → runProfile()<br/>启动流程的总入口函数"]
-    PB --> ENV["🌿 loadLayeredEnv 环境变量也分层<br/>优先级：继承环境 > 项目 .env > $DSH_HOME/.env<br/>(越靠近你的越优先)"]
-    ENV --> COMP["🥞 composeProfile：五层 patch 叠加<br/>⭐像叠煎饼：底层是通用默认,越往上越个性化"]
+    CLI["🖥 dsh --profile web<br/>--port 8080<br/>你敲的命令：用web配置档<br/>开8080端口"]
+    CLI --> ARGS["✂️ apps/cli/src/args.ts<br/>commander库把参数切两堆<br/>launcher flag：给启动器<br/>(如--profile)<br/>app 参数：给应用(如--port)"]
+    ARGS --> PB["🚀 profile-boot.ts<br/>→ runProfile()<br/>启动流程的总入口函数"]
+    PB --> ENV["🌿 loadLayeredEnv<br/>环境变量也分层,优先级：<br/>继承环境 > 项目.env<br/>> $DSH_HOME/.env<br/>(越靠近你的越优先)"]
+    ENV --> COMP["🥞 composeProfile<br/>五层 patch 叠加<br/>⭐像叠煎饼：底层通用默认<br/>越往上越个性化"]
 
-    COMP --> L1["① bundle 层(最底,通用默认)<br/>dsh.profile.bundles 按顺序：base → web-app<br/>≈100行基础插件清单"]
-    COMP --> L2["② profile 层(配置档专属)<br/>profiles/web/cordis.patch.yml<br/>web模式特有的改动"]
-    COMP --> L3["③ home 层(你的个人偏好)<br/>$DSH_HOME/cordis.patch.yml<br/>用户全局自定义"]
-    COMP --> L4["④ --patch overlays(本次临时)<br/>命令行现场指定的补丁"]
-    COMP --> L5["⑤ launcher 派生层(最顶,flag推导)<br/>agent-presets / telemetry 开关<br/>由命令行flag自动算出来的改动"]
+    COMP --> L1["① bundle 层<br/>(最底,通用默认)<br/>按顺序：base → web-app<br/>约100行基础插件清单"]
+    COMP --> L2["② profile 层<br/>(配置档专属)<br/>profiles/web/<br/>cordis.patch.yml<br/>web模式特有改动"]
+    COMP --> L3["③ home 层<br/>(你的个人偏好)<br/>$DSH_HOME/<br/>cordis.patch.yml<br/>用户全局自定义"]
+    COMP --> L4["④ --patch overlays<br/>(本次临时)<br/>命令行现场指定的补丁"]
+    COMP --> L5["⑤ launcher 派生层<br/>(最顶,flag推导)<br/>agent-presets/遥测开关<br/>由命令行flag自动算出"]
 
-    L1 & L2 & L3 & L4 & L5 --> FLAT["🫓 flatten 压平：applyEntryPatches([], layers)<br/>⭐五层一次性打在'空根'上,得到最终配置树<br/>关键：--dump-config预览走的也是这同一次计算<br/>→预览和真实启动永远一致,不会漂移"]
-    FLAT --> BOOT["🔑 boot('dsh', cordis.yml, patches)<br/>拿着最终配置正式点火"]
-    BOOT --> ROOT["🌱 new Context + provide('dshHomePath')<br/>创建插件系统的根容器"]
-    ROOT --> LOADER["📦 ctx.plugin(Loader) + prepare 钩子<br/>装上'插件装载机',注入命令行/启动环境信息"]
-    LOADER --> INCLUDE["🌳 mountRootInclude<br/>挂载根入口 entry(id='include')<br/>从这里开始按配置树逐个拉起插件"]
-    INCLUDE --> AWAIT["⏳ loader.await() → assertEntriesActivated<br/>等所有插件激活完毕,有一个失败就报错"]
-    AWAIT --> TREE["🌲 插件树激活完成<br/>llm/session/tools/agent-loop/…全部就位<br/>(图1里那些角色就是在这一步诞生的)"]
-    TREE --> WS["🔌 web-startup 解析 --port<br/>⭐!!js 延迟求值：YAML里写的js表达式<br/>等依赖就绪才执行→flag永远压过写死的默认值"]
-    WS --> WEB["🌐 webserver 127.0.0.1:3080<br/>HTTP服务器起来了"]
-    WEB --> FSS["📄 frontend-static 服务前端dist文件<br/>+ tapIndex 往页面注入 __DSH_BOOT__ 启动数据"]
-    WEB --> UI["🖼 浏览器加载 AppWebEntry → Web UI<br/>你看到界面,启动完成"]
+    L1 & L2 & L3 & L4 & L5 --> FLAT["🫓 flatten 压平<br/>applyEntryPatches([], layers)<br/>⭐五层一次性打在'空根'上<br/>得到最终配置树<br/>关键：--dump-config预览<br/>走的也是这同一次计算<br/>→预览和真实启动永远一致"]
+    FLAT --> BOOT["🔑 boot('dsh',<br/>cordis.yml, patches)<br/>拿最终配置正式点火"]
+    BOOT --> ROOT["🌱 new Context<br/>+ provide('dshHomePath')<br/>创建插件系统的根容器"]
+    ROOT --> LOADER["📦 ctx.plugin(Loader)<br/>+ prepare 钩子<br/>装上'插件装载机'<br/>注入命令行/启动环境信息"]
+    LOADER --> INCLUDE["🌳 mountRootInclude<br/>挂载根入口(id='include')<br/>从这里按配置树<br/>逐个拉起插件"]
+    INCLUDE --> AWAIT["⏳ loader.await()<br/>assertEntriesActivated<br/>等所有插件激活完毕<br/>有一个失败就报错"]
+    AWAIT --> TREE["🌲 插件树激活完成<br/>llm/session/tools/<br/>agent-loop…全部就位<br/>(图1那些角色在此诞生)"]
+    TREE --> WS["🔌 web-startup 解析 --port<br/>⭐!!js 延迟求值：<br/>YAML里写的js表达式<br/>等依赖就绪才执行<br/>→flag永远压过写死默认值"]
+    WS --> WEB["🌐 webserver<br/>127.0.0.1:3080<br/>HTTP服务器起来了"]
+    WEB --> FSS["📄 frontend-static<br/>服务前端dist文件<br/>+ tapIndex 注入<br/>__DSH_BOOT__ 启动数据"]
+    WEB --> UI["🖼 浏览器加载 AppWebEntry<br/>→ Web UI<br/>你看到界面,启动完成"]
 
     style LEG fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
     style FLAT fill:#fff3cd,stroke:#d4a017
