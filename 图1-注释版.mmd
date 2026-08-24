@@ -1,0 +1,74 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户/UI<br/>👤 发消息的人
+    participant A as Agent<br/>🧠 总指挥(ReactLoopAgent)<br/>驱动"思考→工具→再思考"
+    participant I as Inbox<br/>📬 收件箱<br/>消息先排队,不许插队
+    participant S as Session Log<br/>📒 账本(唯一真相源)<br/>凡发生必记账
+    participant P as SystemPrompt<br/>🍽 点菜员<br/>每轮现拼提示词+工具单
+    participant L as LlmRuntime<br/>☎️ 模型通话台(ctx.llm)
+    participant AD as LlmAdapter<br/>🔌 厂商驱动(DeepSeek等)<br/>统一格式↔厂商API翻译
+    participant T as ToolRuntime<br/>🎛 工具调度台(ctx.tools)
+    participant TB as 工具本体<br/>🔧 真正干活的代码
+    participant PERS as Persistence<br/>💾 落盘员(write-behind)<br/>平时攒批,关键时刻强制刷盘
+
+    Note over U,PERS: 📖 图例：本图三种调用要分清 —— 🔷普通方法调用(程序内部互相喊话,模型不知情) ✏️记账(所有append,写进账本) 🔧工具(由模型点名调用,仅第五幕紫色区)
+    rect rgb(232, 244, 253)
+    Note over U,I: 第一幕 收消息(1-4) 消息只排队,不直接处理
+    U->>A: ① 🔷followup(message)<br/>你敲回车,消息交给总指挥<br/>⚠️这是UI调的程序方法,不是工具！模型不知道它存在
+    A->>I: ② 🔷splice('next-turn',…,[message])<br/>塞进"下一轮"队列排队
+    I->>S: ③ ✏️append('agent/inbox/spliced')<br/>⚠️连"信箱变了"本身也要记账→崩溃可恢复
+    A->>I: ④ 🔷wakeDriver()<br/>按启动键:引擎在睡就叫醒,在转就忽略
+    end
+
+    rect rgb(255, 249, 230)
+    Note over A,I: 第二幕 开一轮turn(5-6) 一轮=你发话到系统答完
+    A->>S: ⑤ ✏️append('turn/start',{turn})<br/>记账:第N轮正式开始
+    A->>I: ⑥ 🔷claim('next-turn',turn)<br/>"领取"消息:从此归第N轮所有,不会被重复处理
+    end
+
+    rect rgb(235, 250, 238)
+    Note over A,S: 第三幕 preStep 组装提示词(7-9)
+    A->>P: ⑦ 🔷assemble({agent,signal})<br/>请拼一份本次要用的提示词<br/>signal=取消信号,用户喊停能感知
+    P-->>A: ⑧ 🔷返回 PromptAssembly{sections,tools,variables}<br/>装配单:系统提示段落+本轮工具清单+模板变量<br/>每轮现拼,因为插件可能随时增减
+    A->>S: ⑨ ✏️append('user/message',surfaceOp:'append')<br/>你的消息此刻才正式入账<br/>surfaceOp=追加到"模型可见的表面历史"
+    end
+
+    rect rgb(253, 237, 244)
+    Note over A,AD: 第四幕 step 构造并发出模型请求(10-19)
+    A->>S: ⑩ 🔷deriveMessages()<br/>⭐核心设计:历史不是"存的",是从账本现场"算"出来的<br/>账本=唯一真相,内存与记录永不打架
+    S-->>A: ⑪ 🔷返回 Message[]<br/>返回折叠推导出的对话历史数组
+    A->>L: ⑫ 🔷prepareCall(config,signal)<br/>备通话:选厂商/模型/参数/重试策略
+    L-->>A: ⑬ 🔷返回 PreparedLlmCall{config,retryPolicy,stream()}<br/>"备好的通话"对象,调stream()才真正发出
+    A->>S: ⑭ ✏️append('request/header',{header,reason})<br/>发请求前先拍"请求快照":<br/>用了哪个provider/model/带哪些工具→回放时能还原当时世界
+    A->>L: ⑮ 🔷stream(request)<br/>正式发出,途经llm/stream瀑布链(中间件可插手)
+    L->>AD: ⑯ 🔷adapter.stream(options)<br/>转交厂商驱动,翻译成该厂API格式
+    loop 流式响应 模型每吐几个字循环一次(几十上百遍)
+        AD-->>A: ⑰ 🔷返回 chunk<br/>模型边生成边吐小块,不等全文
+        A->>S: ⑱ ✏️append('assistant/chunk',{chunk})<br/>逐字记账→UI重放一字不差,崩溃最多丢最后一小块
+    end
+    A->>S: ⑲ ✏️append('assistant/message',{message,usage})<br/>流结束,完整回复+token用量汇总入账
+    end
+
+    rect rgb(240, 235, 250)
+    Note over A,TB: 第五幕 执行工具(20-29) 仅当模型请求了工具；纯文字回复直接跳去㉚
+    A->>T: ⑳ 🔷executeToolCalls(toolCalls,turn,step,signal)<br/>把模型点名的所有工具调用打包交给调度台
+    loop 每个tool-call重复㉑-㉘
+        T->>S: ㉑ ✏️append('tool/call',{callId,name,arguments})<br/>先记账:模型要调什么工具什么参数<br/>callId=唯一编号,用于配对结果
+        Note over T,TB: —— 五段式执行管线(五道关卡) ——
+        T->>T: ㉒ 🔧tools/pre-execute waterfall<br/>关卡1 前置裁决:allow放行/deny拒绝/ask问真人<br/>权限与安全策略插在这里
+        T->>T: ㉓ 🔧guard 单调守卫<br/>关卡2 只能拒不能放:多个guard叠加只会更严
+        T->>T: ㉔ 🔧tools/execute waterfall<br/>关卡3 执行包装:套超时定时器/自动重试等"防护服"
+        T->>TB: ㉕ 🔧execute(args,exec)<br/>关卡4 ⭐真正的"工具"执行只在这一步！模型点名要调的能力<br/>exec.signal=边干边看用户是否喊停(协作取消)
+        TB-->>T: ㉖ 🔧返回 canonical value<br/>返回符合声明格式的"规范值"
+        T->>T: ㉗ 🔧tools/post-execute waterfall<br/>关卡5 结果后处理:接受/替换(如截断超长)/附加上下文/拦截
+        T->>S: ㉘ ✏️append('tool/result',{message,error?,meta?})<br/>结果入账；失败也不抛异常,记结构化error<br/>→模型读得懂错误,能自我纠正
+    end
+    A->>A: ㉙ 🔷工具还欠请求?<br/>是→回到⑩再来一个step(ReAct循环本环)<br/>否→往下收尾
+    end
+
+    rect rgb(255, 240, 235)
+    Note over A,PERS: 收尾(30-31)
+    A->>S: ㉚ ✏️append('turn/end',{turn,reason})<br/>记账:第N轮结束(正常/被打断/出错)
+    Note over A,PERS: 强制刷盘时机:每次调模型前+工具产生副作用前
+    PERS->>PERS: ㉛ 💾session/flush<br/>write-behind平时200ms攒一批省IO<br/>关键时刻立即落盘:磁盘的账不落后于现实
+    end
