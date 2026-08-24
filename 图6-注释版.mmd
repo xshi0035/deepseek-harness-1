@@ -1,8 +1,9 @@
+%%{init: {"flowchart": {"nodeSpacing": 55, "rankSpacing": 65}}}%%
 flowchart TB
     LEG["📖 读法：这张讲'插座'设计,以文件系统为例<br/>Definition=插座标准(只定接口)　Provider=插头(真实现)　Consumer=用电器(只认插座)<br/>⭐换实现=换行为：换Provider时所有用电器零改动<br/>实线=依赖关系　虚线=互斥替换/纯事件参与"]
     LEG -.-> DEF
 
-    DEF["🔲 Service Definition 插座标准<br/>fs/fs：抽象FileSystem接口<br/>12个原语(read/write/…)+fs/*事件词表<br/>注册为ctx.fs,谁都能注入使用<br/>⚠️它自己不干活,只定'长什么样'"]
+    DEF["🔲 Service Definition 插座标准<br/>fs/fs：抽象FileSystem接口<br/>12个原语(read/write/…)+fs/*事件词表<br/>注册为ctx.fs,谁都能注入使用<br/>⚠️它自己不干活,只定'长什么样'<br/>⭐互斥规则:一个context只能插一个插头,装第二个报重复服务"]
 
     DEF --> P1["🔌 插头A：fs-local<br/>本地磁盘实现<br/>realpath解析+原子写"]
     DEF --> P2["🔌 插头B：fs-sandbox<br/>继承local+策略围栏<br/>(只许碰指定目录)"]
@@ -10,12 +11,12 @@ flowchart TB
 
     DEF --> CON1["💡 用电器1：tool-fs<br/>read/write/edit/read_image四个工具<br/>只认ctx.fs接口,不知道背后是谁"]
     DEF --> CON2["💡 用电器2：str_replace_editor<br/>字符串替换编辑器工具<br/>同样只认接口"]
-    DEF --> POL["👮 纯事件策略：fs-observation-policy<br/>⭐特殊角色：不注入服务,不当插头也不当用电器<br/>只监听fs/write-intent等事件<br/>实现'先读后写'规则(没读过的文件不许写)"]
+    DEF --> POL["👮 纯事件策略：fs-observation-policy<br/>⭐特殊角色：不注入服务,不当插头也不当用电器<br/>只监听fs/write-intent等事件<br/>实现'先读后写'规则(没读过的文件不许写)<br/>卸载它只丢策略,工具照常用裸Provider"]
 
-    P1 -.互斥替换：一个context只能插一个插头,装第二个报重复服务.-> DEF
+    P1 -.互斥替换.-> DEF
     P2 -.互斥替换.-> DEF
     P3 -.互斥替换.-> DEF
-    POL -.通过事件给CON1加'read-before-write'门,卸载它只丢策略,工具照常用.-> CON1
+    POL -.事件门:先读后写.-> CON1
 
     style LEG fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
     style DEF fill:#fff3cd,stroke:#d4a017

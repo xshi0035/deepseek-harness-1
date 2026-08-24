@@ -1,3 +1,4 @@
+%%{init: {"sequence": {"actorMargin": 150, "messageMargin": 45, "noteMargin": 14, "boxMargin": 12, "mirrorActors": false, "actorFontSize": 13, "messageFontSize": 12, "noteFontSize": 12}}}%%
 sequenceDiagram
     autonumber
     participant U as 用户/UI<br/>👤 发消息的人
@@ -11,7 +12,7 @@ sequenceDiagram
     participant TB as 工具本体<br/>🔧 真正干活的代码
     participant PERS as Persistence<br/>💾 落盘员(write-behind)<br/>平时攒批,关键时刻强制刷盘
 
-    Note over U,PERS: 📖 图例：本图三种调用要分清 —— 🔷普通方法调用(程序内部互相喊话,模型不知情) ✏️记账(所有append,写进账本) 🔧工具(由模型点名调用,仅第五幕紫色区)
+    Note over U,PERS: 📖 图例：本图三种调用要分清<br/>🔷普通方法调用(程序内部互相喊话,模型不知情) ✏️记账(所有append,写进账本)<br/>🔧工具(由模型点名调用,仅第五幕紫色区)
     rect rgb(232, 244, 253)
     Note over U,I: 第一幕 收消息(1-4) 消息只排队,不直接处理
     U->>A: ① 🔷followup(message)<br/>你敲回车,消息交给总指挥<br/>⚠️这是UI调的程序方法,不是工具！模型不知道它存在
